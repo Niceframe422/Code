@@ -1,0 +1,334 @@
+--[[ 
+    Christmas Auto SubmitAll UI
+    Path: ReplicatedStorage.GameEvents.Events
+    Mobile + PC Compatible • 10s Cooldown • Live Action Display
+]]
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LocalPlayer = Players.LocalPlayer
+
+--// ================= CONFIG =================
+local COOLDOWN = 10          -- 10 seconds between full cycles
+local THEME = {
+    Background = Color3.fromRGB(18, 18, 22),
+    Accent = Color3.fromRGB(220, 50, 50),
+    Accent2 = Color3.fromRGB(40, 160, 80),
+    Text = Color3.fromRGB(240, 240, 240),
+    Off = Color3.fromRGB(70, 70, 75),
+}
+--=============================================
+
+-- Clean old UI
+pcall(function()
+    local old = game:GetService("CoreGui"):FindFirstChild("ChristmasAutoSubmitUI")
+    if old then old:Destroy() end
+end)
+
+--// UI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "ChristmasAutoSubmitUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = game:GetService("CoreGui")
+
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.new(0, 280, 0, 175)
+Main.Position = UDim2.new(0.5, -140, 0.25, 0)
+Main.BackgroundColor3 = THEME.Background
+Main.BorderSizePixel = 0
+Main.Active = true
+Main.Parent = ScreenGui
+
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 10)
+
+local Stroke = Instance.new("UIStroke")
+Stroke.Color = THEME.Accent
+Stroke.Thickness = 1.5
+Stroke.Transparency = 0.25
+Stroke.Parent = Main
+
+-- Title
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -20, 0, 26)
+Title.Position = UDim2.new(0, 10, 0, 6)
+Title.BackgroundTransparency = 1
+Title.Text = "🎄 Christmas Auto Submit"
+Title.TextColor3 = THEME.Text
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 15
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Main
+
+-- Status
+local Status = Instance.new("TextLabel")
+Status.Name = "Status"
+Status.Size = UDim2.new(1, -20, 0, 18)
+Status.Position = UDim2.new(0, 10, 0, 32)
+Status.BackgroundTransparency = 1
+Status.Text = "Status: OFF"
+Status.TextColor3 = THEME.Off
+Status.Font = Enum.Font.Gotham
+Status.TextSize = 13
+Status.TextXAlignment = Enum.TextXAlignment.Left
+Status.Parent = Main
+
+-- Action Display
+local ActionLabel = Instance.new("TextLabel")
+ActionLabel.Name = "Action"
+ActionLabel.Size = UDim2.new(1, -20, 0, 18)
+ActionLabel.Position = UDim2.new(0, 10, 0, 52)
+ActionLabel.BackgroundTransparency = 1
+ActionLabel.Text = "Action: Waiting..."
+ActionLabel.TextColor3 = Color3.fromRGB(160, 160, 170)
+ActionLabel.Font = Enum.Font.Gotham
+ActionLabel.TextSize = 12
+ActionLabel.TextXAlignment = Enum.TextXAlignment.Left
+ActionLabel.TextTruncate = Enum.TextTruncate.AtEnd
+ActionLabel.Parent = Main
+
+-- Toggle Button
+local ToggleBtn = Instance.new("TextButton")
+ToggleBtn.Name = "Toggle"
+ToggleBtn.Size = UDim2.new(1, -20, 0, 36)
+ToggleBtn.Position = UDim2.new(0, 10, 0, 80)
+ToggleBtn.BackgroundColor3 = THEME.Off
+ToggleBtn.Text = "ENABLE AUTO SUBMIT"
+ToggleBtn.TextColor3 = THEME.Text
+ToggleBtn.Font = Enum.Font.GothamBold
+ToggleBtn.TextSize = 14
+ToggleBtn.AutoButtonColor = false
+ToggleBtn.Parent = Main
+
+Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 8)
+
+-- Cooldown Info
+local Info = Instance.new("TextLabel")
+Info.Size = UDim2.new(1, -20, 0, 16)
+Info.Position = UDim2.new(0, 10, 1, -28)
+Info.BackgroundTransparency = 1
+Info.Text = "Cooldown: 10s  •  Mobile + PC Compatible"
+Info.TextColor3 = Color3.fromRGB(140, 140, 150)
+Info.Font = Enum.Font.Gotham
+Info.TextSize = 11
+Info.TextXAlignment = Enum.TextXAlignment.Left
+Info.Parent = Main
+
+-- Resize Handle
+local Resize = Instance.new("Frame")
+Resize.Name = "Resize"
+Resize.Size = UDim2.new(0, 18, 0, 18)
+Resize.Position = UDim2.new(1, -18, 1, -18)
+Resize.BackgroundColor3 = THEME.Accent
+Resize.BackgroundTransparency = 0.35
+Resize.BorderSizePixel = 0
+Resize.Parent = Main
+Instance.new("UICorner", Resize).CornerRadius = UDim.new(0, 4)
+
+--// Drag (Mobile + PC)
+local dragging, dragStart, startPos
+local function beginDrag(input)
+    dragging = true
+    dragStart = input.Position
+    startPos = Main.Position
+    
+    local conn
+    conn = input.Changed:Connect(function()
+        if input.UserInputState == Enum.UserInputState.End then
+            dragging = false
+            conn:Disconnect()
+        end
+    end)
+end
+
+Main.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        beginDrag(input)
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        Main.Position = UDim2.new(
+            startPos.X.Scale, startPos.X.Offset + delta.X,
+            startPos.Y.Scale, startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+--// Resize (Mobile + PC)
+local resizing, resizeStart, startSize
+local function beginResize(input)
+    resizing = true
+    resizeStart = input.Position
+    startSize = Main.Size
+    
+    local conn
+    conn = input.Changed:Connect(function()
+        if input.UserInputState == Enum.UserInputState.End then
+            resizing = false
+            conn:Disconnect()
+        end
+    end)
+end
+
+Resize.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        beginResize(input)
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if resizing and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - resizeStart
+        local newX = math.clamp(startSize.X.Offset + delta.X, 240, 420)
+        local newY = math.clamp(startSize.Y.Offset + delta.Y, 150, 280)
+        Main.Size = UDim2.new(0, newX, 0, newY)
+    end
+end)
+
+--// Get remotes
+local function getSubmitAllRemotes()
+    local found = {}
+    
+    local success, eventsFolder = pcall(function()
+        return ReplicatedStorage:WaitForChild("GameEvents", 4):WaitForChild("Events", 4)
+    end)
+    
+    if not success or not eventsFolder then
+        return found
+    end
+    
+    for _, obj in ipairs(eventsFolder:GetDescendants()) do
+        if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
+            local name = obj.Name:lower()
+            if name:find("submitall") then
+                table.insert(found, obj)
+            end
+        end
+    end
+    
+    return found
+end
+
+--// State
+local enabled = false
+local lastFire = 0
+local connection
+local nextFireTime = 0
+
+local function setToggleVisual(state)
+    if state then
+        ToggleBtn.BackgroundColor3 = THEME.Accent2
+        ToggleBtn.Text = "DISABLE AUTO SUBMIT"
+        Status.Text = "Status: ON"
+        Status.TextColor3 = THEME.Accent2
+        Stroke.Color = THEME.Accent2
+    else
+        ToggleBtn.BackgroundColor3 = THEME.Off
+        ToggleBtn.Text = "ENABLE AUTO SUBMIT"
+        Status.Text = "Status: OFF"
+        Status.TextColor3 = THEME.Off
+        Stroke.Color = THEME.Accent
+        ActionLabel.Text = "Action: Waiting..."
+        ActionLabel.TextColor3 = Color3.fromRGB(160, 160, 170)
+    end
+end
+
+local function startLoop()
+    if connection then connection:Disconnect() end
+
+    connection = RunService.Heartbeat:Connect(function()
+        if not enabled then return end
+
+        local now = tick()
+        
+        -- Show countdown when waiting
+        if now < nextFireTime then
+            local remaining = math.ceil(nextFireTime - now)
+            ActionLabel.Text = "Next fire in: " .. remaining .. "s"
+            ActionLabel.TextColor3 = Color3.fromRGB(200, 180, 80)
+            return
+        end
+
+        -- Fire cycle
+        lastFire = now
+        nextFireTime = now + COOLDOWN
+
+        local remotes = getSubmitAllRemotes()
+        
+        if #remotes == 0 then
+            Status.Text = "Status: No SubmitAll found"
+            Status.TextColor3 = Color3.fromRGB(220, 160, 50)
+            ActionLabel.Text = "Action: Searching..."
+            ActionLabel.TextColor3 = Color3.fromRGB(220, 160, 50)
+            return
+        end
+
+        local fired = 0
+        for i, remote in ipairs(remotes) do
+            ActionLabel.Text = "Firing: " .. remote.Name
+            ActionLabel.TextColor3 = Color3.fromRGB(100, 200, 255)
+            
+            local ok = pcall(function()
+                if remote:IsA("RemoteEvent") then
+                    remote:FireServer()
+                elseif remote:IsA("RemoteFunction") then
+                    remote:InvokeServer()
+                end
+            end)
+            
+            if ok then
+                fired += 1
+            end
+            
+            task.wait(0.15) -- tiny delay between remotes so it doesn't dump all at once
+        end
+
+        Status.Text = "Status: ON  •  Fired " .. fired .. " remote(s)"
+        Status.TextColor3 = THEME.Accent2
+        ActionLabel.Text = "Cycle complete • Waiting " .. COOLDOWN .. "s"
+        ActionLabel.TextColor3 = THEME.Accent2
+    end)
+end
+
+-- Toggle
+ToggleBtn.MouseButton1Click:Connect(function()
+    enabled = not enabled
+    setToggleVisual(enabled)
+
+    if enabled then
+        nextFireTime = 0 -- fire immediately on enable
+        startLoop()
+    else
+        if connection then
+            connection:Disconnect()
+            connection = nil
+        end
+    end
+end)
+
+-- Hover (PC only visual)
+ToggleBtn.MouseEnter:Connect(function()
+    if UserInputService.MouseEnabled then
+        TweenService:Create(ToggleBtn, TweenInfo.new(0.15), {
+            BackgroundColor3 = enabled and Color3.fromRGB(50, 190, 100) or Color3.fromRGB(95, 95, 100)
+        }):Play()
+    end
+end)
+
+ToggleBtn.MouseLeave:Connect(function()
+    if UserInputService.MouseEnabled then
+        TweenService:Create(ToggleBtn, TweenInfo.new(0.15), {
+            BackgroundColor3 = enabled and THEME.Accent2 or THEME.Off
+        }):Play()
+    end
+end)
+
+print("[Christmas Auto Submit] Loaded | 10s Cooldown | Mobile + PC")
